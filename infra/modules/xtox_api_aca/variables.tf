@@ -55,6 +55,11 @@ variable "github_ci_principal_id" {
   default     = ""
 }
 
+variable "key_vault_operator_principal_id" {
+  type        = string
+  description = "Stable object ID of the operator with full secret permissions; avoids replacing this policy when CI applies Terraform."
+}
+
 # ── Scale ────────────────────────────────────────────────────────────────
 variable "min_replicas" {
   type        = number

@@ -67,6 +67,11 @@ variable "github_ci_principal_id" {
   default     = ""
 }
 
+variable "key_vault_operator_principal_id" {
+  type        = string
+  description = "Object ID of the existing Mill Key Vault operator, preserved across CI runs."
+}
+
 variable "min_replicas" {
   type    = number
   default = 0

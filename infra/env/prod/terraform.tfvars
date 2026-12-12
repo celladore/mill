@@ -1,7 +1,8 @@
-env                    = "prod"
-projname               = "mill"
-location               = "southafricanorth"
-github_ci_principal_id = "556d5e3f-ff31-4edc-a43e-4722ace1ead3"
+env                             = "prod"
+projname                        = "mill"
+location                        = "southafricanorth"
+github_ci_principal_id          = "556d5e3f-ff31-4edc-a43e-4722ace1ead3"
+key_vault_operator_principal_id = "3d499301-0d84-4637-ab87-3c5e1082dcbc"
 
 swa_location = "eastus2"
 # westeurope was the original guess (nearest region to southafricanorth) but
