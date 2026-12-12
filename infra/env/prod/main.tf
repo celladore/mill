@@ -39,10 +39,11 @@ module "xtox" {
 
   swa_location = var.swa_location
 
-  container_image             = var.container_image
-  container_registry_username = var.container_registry_username
-  container_registry_password = var.container_registry_password
-  github_ci_principal_id      = var.github_ci_principal_id
+  container_image                 = var.container_image
+  container_registry_username     = var.container_registry_username
+  container_registry_password     = var.container_registry_password
+  github_ci_principal_id          = var.github_ci_principal_id
+  key_vault_operator_principal_id = var.key_vault_operator_principal_id
 
   min_replicas   = var.min_replicas
   max_replicas   = var.max_replicas
