@@ -168,6 +168,18 @@ variable "enable_api_custom_domain" {
   default     = false
 }
 
+variable "managed_api_certificate_name" {
+  type        = string
+  description = "Existing Azure-managed API certificate name."
+  default     = ""
+}
+
+variable "manage_api_certificate" {
+  type        = bool
+  description = "Manage API certificate with AzureRM when its name passes provider validation."
+  default     = false
+}
+
 variable "cosmos_free_tier_enabled" {
   type    = bool
   default = true
