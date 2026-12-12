@@ -1,6 +1,7 @@
-env      = "prod"
-projname = "mill"
-location = "southafricanorth"
+env                    = "prod"
+projname               = "mill"
+location               = "southafricanorth"
+github_ci_principal_id = "556d5e3f-ff31-4edc-a43e-4722ace1ead3"
 
 swa_location = "eastus2"
 # westeurope was the original guess (nearest region to southafricanorth) but
@@ -16,26 +17,12 @@ tags = {
   env     = "prod"
 }
 
-# No image published yet — .github/workflows/deploy.yaml must build and push
-# ghcr.io/celladore/xtox-api at least once before this can be set and the
-# first `terraform apply` attempted. Deliberately left unset here (and the
-# module variable has no default either) so a real `terraform apply` without
-# it fails loudly instead of silently deploying nothing. terraform-plan in CI
-# supplies its own plan-only sentinel digest via -var (see deploy.yaml) so PRs
-# can still plan cleanly before this is ever set — that sentinel is never
-# used by terraform-apply, which always passes the real build digest.
-# container_image = "ghcr.io/celladore/xtox-api@sha256:<digest>"
+# Pass the immutable digest built in celprodmill9703 to Terraform or the
+# deployment workflow. No mutable tag or placeholder digest is applied.
+# container_image = "celprodmill9703.azurecr.io/mill-api@sha256:<digest>"
 
-# ghcr.io/celladore/xtox-api is private (verified via
-# `gh api orgs/celladore/packages/container/xtox-api --jq '.visibility'`,
-# not assumed) — GHCR packages default to private on first push via a
-# workflow's GITHUB_TOKEN, and nothing here ever flipped that. The first
-# real apply failed pulling the image into the Container App with
-# "UNAUTHORIZED: authentication required" as a result. container_registry_password
-# is supplied via TF_VAR_container_registry_password (CI secret, see
-# deploy.yaml's terraform-apply job) and intentionally absent here — same
-# pattern celladore/docket uses for its own private docket-api package
-# (GHCR_TOKEN secret -> TF_VAR_ghcr_token in docket's terraform-apply.yml).
+# The previous private GHCR image pull failed with UNAUTHORIZED. The
+# replacement ACR uses the Container App identity and scoped AcrPull role.
 
 min_replicas = 0 # scale-to-zero — low-traffic tool, not a gateway with an SLA
 max_replicas = 3
@@ -61,7 +48,7 @@ mystira_oidc_render_audiences    = "nexamesh-coiltrace-web,neuralliquid-tarmac-m
 mystira_oidc_render_scope        = "mill.render"
 
 api_custom_domain        = "api.mill.celladoresystems.com"
-enable_api_custom_domain = true
+enable_api_custom_domain = false
 
 # Sluice's transcription passthrough (backend/services/transcription_service.py,
 # Baton task 833d6a98). sluice_base_url is not a secret; sluice_api_key is
@@ -72,24 +59,12 @@ enable_api_custom_domain = true
 # key's model allowlist (celladore/sluice scripts/keys.yaml) only permits it.
 #
 # celladoresystems.com, NOT phoenixvc.tech (was wrong here before this fix).
-# Sluice runs two parallel prod stacks during its celladore-sub migration
-# (docs/celladore-sub-migration-plan.md): ../prod (bb4e3882 subscription,
-# litellm.sluice.phoenixvc.tech, its own pvc-prod-sluice-foundry Whisper
-# deployment) and ../prod-celladore (614e6f86 = celladore-sub, THIS
-# subscription — see subscription_id's validation above — with its own
-# cel-prod-sluice-foundry Whisper deployment and gateway_public_url =
-# https://litellm.sluice.celladoresystems.com in that stack's own
-# terraform.tfvars). Both register the same "foundry-whisper" alias, so
-# using the wrong one wouldn't fail loudly with a 404 — it would silently
-# call the wrong subscription's Foundry deployment. xtox itself is pinned
-# to celladore-sub and every other domain in this file (allowed_origins,
-# swa_custom_domain) already uses celladoresystems.com; sluice_base_url was
-# the one value that didn't match, most likely copied from an older
-# reference before the celladore-sub stack existed.
+# Use the Celladore Sluice gateway and its `vkey-mill` credential. The
+# PhoenixVC gateway serves a different subscription and must not be used.
 sluice_base_url            = "https://litellm.sluice.celladoresystems.com"
 sluice_transcription_model = "foundry-whisper"
 
-cosmos_free_tier_enabled = true
+cosmos_free_tier_enabled = false
 cosmos_consistency_level = "Session"
 
 # Rotate before expiration; alerting/rotation job must reference this. See
@@ -107,4 +82,4 @@ swa_custom_domain = "mill.celladoresystems.com"
 # binding below fails mid-apply (see comment in
 # infra/modules/xtox_api_aca/variables.tf). See this repo's PR description
 # for the exact celladore-org diff — not applied from here.
-enable_swa_custom_domain = true
+enable_swa_custom_domain = false

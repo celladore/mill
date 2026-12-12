@@ -87,7 +87,16 @@ resource "azurerm_key_vault_access_policy" "terraform_client" {
   secret_permissions = ["Get", "List", "Set", "Delete", "Purge", "Recover"]
 }
 
-# ── Cosmos DB for MongoDB (RU-based, free tier) ─────────────────────────────
+resource "azurerm_key_vault_access_policy" "github_ci" {
+  count        = var.github_ci_principal_id == "" ? 0 : 1
+  key_vault_id = azurerm_key_vault.kv.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = var.github_ci_principal_id
+
+  secret_permissions = ["Get", "List", "Set", "Delete", "Recover"]
+}
+
+# ── Cosmos DB for MongoDB (RU-based) ─────────────────────────────────────────
 # API kind is a create-time choice on RU-based accounts, not a per-region
 # gate — existing RU-based accounts in celladore-sub already run live in
 # southafricanorth (Core-SQL kind); Mongo kind is expected to behave the same
@@ -101,8 +110,7 @@ resource "azurerm_cosmosdb_account" "mongo" {
 
   mongo_server_version = "7.0"
 
-  # One free-tier discount per subscription. Confirmed unclaimed in
-  # celladore-sub as of 2026-08-20 — see the warning on var.cosmos_free_tier_enabled.
+  # The replacement subscription's sole free-tier discount is used by Hover.
   free_tier_enabled = var.cosmos_free_tier_enabled
 
   consistency_policy {
@@ -171,6 +179,21 @@ resource "azurerm_user_assigned_identity" "ca" {
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
   tags                = local.tags
+}
+
+resource "azurerm_container_registry" "api" {
+  name                = "celprodmill9703"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = local.tags
+}
+
+resource "azurerm_role_assignment" "api_acr_pull" {
+  scope                = azurerm_container_registry.api.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.ca.principal_id
 }
 
 # ── Private document storage ────────────────────────────────────────────────
@@ -245,7 +268,7 @@ resource "azurerm_container_app" "ca" {
     }
   }
 
-  depends_on = [azurerm_key_vault_access_policy.container_app]
+  depends_on = [azurerm_key_vault_access_policy.container_app, azurerm_role_assignment.api_acr_pull]
 
   name                         = local.ca_name
   container_app_environment_id = azurerm_container_app_environment.cae.id
@@ -280,7 +303,7 @@ resource "azurerm_container_app" "ca" {
   }
 
   dynamic "secret" {
-    for_each = var.container_registry_password != "" ? [1] : []
+    for_each = var.container_registry_password != "" && !startswith(var.container_image, "celprodmill9703.azurecr.io/") ? [1] : []
     content {
       name  = "ghcr-password"
       value = var.container_registry_password
@@ -288,11 +311,19 @@ resource "azurerm_container_app" "ca" {
   }
 
   dynamic "registry" {
-    for_each = var.container_registry_password != "" ? [1] : []
+    for_each = var.container_registry_password != "" && !startswith(var.container_image, "celprodmill9703.azurecr.io/") ? [1] : []
     content {
       server               = "ghcr.io"
       username             = var.container_registry_username
       password_secret_name = "ghcr-password"
+    }
+  }
+
+  dynamic "registry" {
+    for_each = startswith(var.container_image, "celprodmill9703.azurecr.io/") ? [1] : []
+    content {
+      server   = azurerm_container_registry.api.login_server
+      identity = azurerm_user_assigned_identity.ca.id
     }
   }
 
