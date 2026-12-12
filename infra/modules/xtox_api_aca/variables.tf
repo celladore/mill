@@ -201,6 +201,18 @@ variable "enable_api_custom_domain" {
   default     = false
 }
 
+variable "managed_api_certificate_name" {
+  type        = string
+  description = "Existing Azure-managed API certificate name when adopting a CLI-issued certificate."
+  default     = ""
+}
+
+variable "manage_api_certificate" {
+  type        = bool
+  description = "Create an AzureRM-managed certificate. Keep false for the existing CLI-issued certificate whose name AzureRM rejects."
+  default     = false
+}
+
 # ── Cosmos DB (MongoDB API, RU-based) ───────────────────────────────────────
 variable "cosmos_free_tier_enabled" {
   type        = bool

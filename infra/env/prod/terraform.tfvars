@@ -51,9 +51,11 @@ mystira_oidc_render_scope        = "mill.render"
 api_custom_domain = "api.mill.celladoresystems.com"
 # The API hostname and Azure-managed certificate were bound through Azure CLI
 # during the 2026-12-12 replacement-subscription cutover. The CLI-generated
-# certificate is not yet imported into this Terraform module; keep this false
-# until the existing binding and certificate are reconciled into state.
-enable_api_custom_domain = false
+# hostname is imported into Terraform state. The CLI-issued certificate name
+# fails AzureRM validation, so it remains Azure-managed outside Terraform.
+enable_api_custom_domain     = true
+managed_api_certificate_name = "mc-cel-prod-mill--api-mill-cellado-9670"
+manage_api_certificate       = false
 
 # Sluice's transcription passthrough (backend/services/transcription_service.py,
 # Baton task 833d6a98). sluice_base_url is not a secret; sluice_api_key is

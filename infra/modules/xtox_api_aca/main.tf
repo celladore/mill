@@ -444,13 +444,14 @@ resource "azurerm_container_app_custom_domain" "api" {
   container_app_id = azurerm_container_app.ca.id
 
   lifecycle {
+    prevent_destroy = true
     # container_app_environment_managed_certificate_id is provider-computed
     # (populated by the out-of-band `az containerapp hostname bind` step in
     # deploy.yaml, not by this config) — Terraform flags it as a "redundant
     # ignore_changes element" if listed here, since there's never a
-    # configured value on our side to compare against. Only
-    # certificate_binding_type is actually ours to ignore.
-    ignore_changes = [certificate_binding_type]
+    # configured value on our side to compare against. Preserve the binding
+    # type and environment certificate ID populated by Azure CLI.
+    ignore_changes = [certificate_binding_type, container_app_environment_certificate_id]
   }
 
   # No depends_on here — see incident history part 4 on the cert resource
@@ -459,8 +460,8 @@ resource "azurerm_container_app_custom_domain" "api" {
 
 resource "azurerm_container_app_environment_managed_certificate" "api" {
   # for_each (not count) — see incident history part 3 below.
-  for_each                     = var.enable_api_custom_domain ? toset([var.api_custom_domain]) : toset([])
-  name                         = replace(each.value, ".", "-")
+  for_each                     = var.enable_api_custom_domain && var.manage_api_certificate ? toset([var.api_custom_domain]) : toset([])
+  name                         = var.managed_api_certificate_name != "" ? var.managed_api_certificate_name : replace(each.value, ".", "-")
   container_app_environment_id = azurerm_container_app_environment.cae.id
   subject_name                 = each.value
   domain_control_validation    = "CNAME"

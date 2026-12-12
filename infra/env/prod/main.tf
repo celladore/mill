@@ -63,8 +63,10 @@ module "xtox" {
   mystira_oidc_render_audiences    = var.mystira_oidc_render_audiences
   mystira_oidc_render_scope        = var.mystira_oidc_render_scope
 
-  api_custom_domain        = var.api_custom_domain
-  enable_api_custom_domain = var.enable_api_custom_domain
+  api_custom_domain            = var.api_custom_domain
+  enable_api_custom_domain     = var.enable_api_custom_domain
+  managed_api_certificate_name = var.managed_api_certificate_name
+  manage_api_certificate       = var.manage_api_certificate
 
   cosmos_free_tier_enabled = var.cosmos_free_tier_enabled
   cosmos_consistency_level = var.cosmos_consistency_level

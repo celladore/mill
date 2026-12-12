@@ -11,7 +11,7 @@ output "key_vault_id" {
 }
 
 output "api_fqdn" {
-  description = "Default *.azurecontainerapps.io hostname for the xtox API. No custom domain is bound for the API — only the SWA frontend has one (var.swa_custom_domain)."
+  description = "Default *.azurecontainerapps.io hostname for the Mill API. The API custom domain is managed separately."
   value       = azurerm_container_app.ca.latest_revision_fqdn
 }
 

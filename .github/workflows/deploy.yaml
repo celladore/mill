@@ -271,15 +271,9 @@ jobs:
       # prevent Terraform from recreating the domain. Complete that supported
       # final phase explicitly once the certificate has reached Succeeded.
       #
-      # The managed-cert name below must match what Terraform computes for
-      # the current api_custom_domain — `replace(var.api_custom_domain, ".",
-      # "-")` in infra/modules/xtox_api_aca/main.tf, not a fixed
-      # "xtox-api-managed" any more. That rename (2026-08-26) is what let the
-      # custom-domain/cert pair be keyed by hostname (for_each) instead of
-      # colliding with itself at a fixed [0] address on a hostname cutover —
-      # see the comment on that resource for the full cycle-error story.
-      # Update this literal in lockstep if api_custom_domain ever changes
-      # again.
+      # The certificate below was issued during the 2026-12-12 cutover.
+      # AzureRM rejects its generated name, so the certificate remains
+      # Azure-managed; this step can rebind the known existing certificate.
       - name: Bind API managed certificate
         if: ${{ vars.ENABLE_API_CUSTOM_DOMAIN == 'true' }}
         run: |
@@ -293,7 +287,7 @@ jobs:
             --name cel-prod-mill-ca \
             --hostname api.mill.celladoresystems.com \
             --environment cel-prod-mill-cae \
-            --certificate "/subscriptions/9703d718-09b0-42ce-8e80-5534ba074514/resourceGroups/cel-prod-mill-rg/providers/Microsoft.App/managedEnvironments/cel-prod-mill-cae/managedCertificates/api-mill-celladoresystems-com" \
+            --certificate "/subscriptions/9703d718-09b0-42ce-8e80-5534ba074514/resourceGroups/cel-prod-mill-rg/providers/Microsoft.App/managedEnvironments/cel-prod-mill-cae/managedCertificates/mc-cel-prod-mill--api-mill-cellado-9670" \
             --only-show-errors
 
   # ── Frontend static assets ──────────────────────────────────────────────
