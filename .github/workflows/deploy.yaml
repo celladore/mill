@@ -2,9 +2,11 @@ name: deploy
 
 # Replacement subscription (2026-12-12): the old production resources and
 # their role assignments were wiped. This workflow now builds in the new ACR.
-# Before rerunning it, grant the existing OIDC principal the documented roles
-# on the new Mill resource group, ACR, state account, and document storage;
-# update any stale SWA deployment token. The dated setup notes below describe
+# The existing OIDC principal has scoped roles on the new Mill resource group,
+# ACR, state account, document storage, and Key Vault. Its main-branch
+# federation covers the build and frontend jobs; the production-environment
+# federation covers the protected apply. The frontend reads the current SWA
+# deployment token from Azure at run time. The dated setup notes below describe
 # the previous subscription and are retained only as incident history.
 
 # Manual one-time setup this workflow assumes and cannot itself provision:
@@ -297,13 +299,13 @@ jobs:
   # ── Frontend static assets ──────────────────────────────────────────────
   # Independent of the Terraform apply above: this pushes build output to an
   # SWA that must already exist (created by a prior terraform-apply run).
-  # Requires secrets.AZURE_STATIC_WEB_APPS_API_TOKEN — see the setup note
-  # at the top of this file for the chicken-and-egg on the very first apply.
+  # Fetch the token from the replacement SWA with GitHub OIDC at deploy time.
   deploy-frontend:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       VITE_BACKEND_URL: https://api.mill.celladoresystems.com
       # Repository variables are set only after the production Public + PKCE
@@ -353,6 +355,23 @@ jobs:
       - run: pnpm build
         working-directory: frontend
 
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: 9703d718-09b0-42ce-8e80-5534ba074514
+
+      - name: Read replacement SWA deployment token
+        id: swa_token
+        run: |
+          token=$(az staticwebapp secrets list \
+            --name cel-prod-mill-swa \
+            --resource-group cel-prod-mill-rg \
+            --query properties.apiKey -o tsv)
+          test -n "$token" || { echo "::error::SWA token is empty"; exit 1; }
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
       # app_location points directly at the pre-built folder, output_location
       # is empty: with skip_app_build true, Azure/static-web-apps-deploy@v1
       # does NOT combine app_location + output_location the way the
@@ -365,7 +384,7 @@ jobs:
       # its pre-built content, output_location is "").
       - uses: Azure/static-web-apps-deploy@v1
         with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          azure_static_web_apps_api_token: ${{ steps.swa_token.outputs.token }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           action: upload
           app_location: frontend/build
