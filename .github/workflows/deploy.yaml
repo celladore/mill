@@ -1,5 +1,12 @@
 name: deploy
 
+# Replacement subscription (2026-12-12): the old production resources and
+# their role assignments were wiped. This workflow now builds in the new ACR.
+# Before rerunning it, grant the existing OIDC principal the documented roles
+# on the new Mill resource group, ACR, state account, and document storage;
+# update any stale SWA deployment token. The dated setup notes below describe
+# the previous subscription and are retained only as incident history.
+
 # Manual one-time setup this workflow assumes and cannot itself provision:
 #   - DONE (2026-08-20): Azure AD app registration `celladore-xtox-gha`
 #     (appId 9005df2e-d4d7-4b7c-b9e0-3ed8d5c809b7), federated for GitHub OIDC
@@ -84,7 +91,7 @@ permissions:
 
 env:
   TF_VERSION: "1.14.7"
-  IMAGE_NAME: ghcr.io/celladore/xtox-api
+  IMAGE_NAME: celprodmill9703.azurecr.io/mill-api
 
 jobs:
   # Build the production image on PRs without publishing it. The Dockerfile's
@@ -116,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+      id-token: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
@@ -126,11 +133,13 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v4
+      - uses: azure/login@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: 9703d718-09b0-42ce-8e80-5534ba074514
+
+      - run: az acr login --name celprodmill9703
 
       - id: push
         uses: docker/build-push-action@v7
@@ -169,7 +178,7 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: 614e6f86-e401-4bdf-8479-a59986e18815 # celladore-sub — pinned, not inherited from CLI/runner context
+          subscription-id: 9703d718-09b0-42ce-8e80-5534ba074514 # replacement celladore-sub — pinned, not inherited from CLI/runner context
 
       - run: |
           terraform init -input=false \
@@ -186,8 +195,7 @@ jobs:
       # to state — only resource attributes live there — so without this,
       # `terraform plan` fails with "No value for required variable" on
       # every PR touching infra/, forever, not just this bootstrap one.
-      # The all-zeros digest satisfies the module's
-      # ^ghcr\.io/celladore/xtox-api@sha256:[0-9a-f]{64}$ validation while
+      # The all-zeros digest satisfies the module's ACR digest validation while
       # being self-evidently fake if it ever surfaces in a log or diff.
       # It cannot reach production: terraform-apply below always passes its
       # own explicit -var="container_image=..." built from
@@ -196,8 +204,8 @@ jobs:
       # this sentinel.
       - run: |
           terraform plan -input=false -lock=false \
-            -var="subscription_id=614e6f86-e401-4bdf-8479-a59986e18815" \
-            -var="container_image=ghcr.io/celladore/xtox-api@sha256:0000000000000000000000000000000000000000000000000000000000000000" \
+            -var="subscription_id=9703d718-09b0-42ce-8e80-5534ba074514" \
+            -var="container_image=celprodmill9703.azurecr.io/mill-api@sha256:0000000000000000000000000000000000000000000000000000000000000000" \
             -var="sluice_api_key=${{ secrets.TF_VAR_SLUICE_API_KEY }}" \
             -var="mystira_oidc_encryption_key=${{ secrets.TF_VAR_MYSTIRA_OIDC_ENCRYPTION_KEY }}"
 
@@ -230,7 +238,7 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: 614e6f86-e401-4bdf-8479-a59986e18815 # celladore-sub — pinned, not inherited from CLI/runner context
+          subscription-id: 9703d718-09b0-42ce-8e80-5534ba074514 # replacement celladore-sub — pinned, not inherited from CLI/runner context
 
       - run: |
           terraform init -input=false \
@@ -240,20 +248,8 @@ jobs:
             -backend-config="key=xtox-prod.terraform.tfstate" \
             -backend-config="use_azuread_auth=true"
 
-      # Fails fast with a clear message rather than letting an empty value
-      # through to `terraform apply`: the module's registry block is gated
-      # on container_registry_password != "" (infra/modules/xtox_api_aca/main.tf),
-      # so an unset GHCR_TOKEN silently drops the registry block and Azure
-      # then fails the image pull with the exact same "UNAUTHORIZED:
-      # authentication required" error this fix was meant to resolve — with
-      # no hint that the real problem is a missing repo secret.
-      - name: Verify GHCR_TOKEN is set
-        run: |
-          if [ -z "${{ secrets.GHCR_TOKEN }}" ]; then
-            echo "::error::secrets.GHCR_TOKEN is not set. ghcr.io/celladore/xtox-api is a private package; a classic PAT with read:packages scope is required to pull it into the Container App. See the setup notes at the top of this file."
-            exit 1
-          fi
-
+      # The ACR pull uses the Container App's user-assigned identity and its
+      # scoped AcrPull role. No GHCR pull password is passed to Terraform.
       - name: Verify Mystira OIDC encryption key is set
         run: |
           if [ -z "${{ secrets.TF_VAR_MYSTIRA_OIDC_ENCRYPTION_KEY }}" ]; then
@@ -263,12 +259,10 @@ jobs:
 
       - run: |
           terraform apply -input=false -auto-approve \
-            -var="subscription_id=614e6f86-e401-4bdf-8479-a59986e18815" \
+            -var="subscription_id=9703d718-09b0-42ce-8e80-5534ba074514" \
             -var="container_image=${{ env.IMAGE_NAME }}@${{ needs.build-push-api.outputs.digest }}" \
             -var="sluice_api_key=${{ secrets.TF_VAR_SLUICE_API_KEY }}" \
-            -var="mystira_oidc_encryption_key=${{ secrets.TF_VAR_MYSTIRA_OIDC_ENCRYPTION_KEY }}" \
-            -var="container_registry_username=${{ vars.PROD_GHCR_USERNAME || github.repository_owner }}" \
-            -var="container_registry_password=${{ secrets.GHCR_TOKEN }}"
+            -var="mystira_oidc_encryption_key=${{ secrets.TF_VAR_MYSTIRA_OIDC_ENCRYPTION_KEY }}"
 
       # AzureRM creates the custom-domain shell and managed certificate in two
       # phases, but intentionally ignores their asynchronous binding fields to
@@ -285,18 +279,19 @@ jobs:
       # Update this literal in lockstep if api_custom_domain ever changes
       # again.
       - name: Bind API managed certificate
+        if: ${{ vars.ENABLE_API_CUSTOM_DOMAIN == 'true' }}
         run: |
           # Container Apps currently publishes this command through a preview
           # CLI extension. Opt in explicitly and keep its informational preview
           # notices out of otherwise-successful deployment annotations.
           az extension add --name containerapp --upgrade --yes --allow-preview true --only-show-errors
           az containerapp hostname bind \
-            --subscription 614e6f86-e401-4bdf-8479-a59986e18815 \
+            --subscription 9703d718-09b0-42ce-8e80-5534ba074514 \
             --resource-group cel-prod-mill-rg \
             --name cel-prod-mill-ca \
             --hostname api.mill.celladoresystems.com \
             --environment cel-prod-mill-cae \
-            --certificate "/subscriptions/614e6f86-e401-4bdf-8479-a59986e18815/resourceGroups/cel-prod-mill-rg/providers/Microsoft.App/managedEnvironments/cel-prod-mill-cae/managedCertificates/api-mill-celladoresystems-com" \
+            --certificate "/subscriptions/9703d718-09b0-42ce-8e80-5534ba074514/resourceGroups/cel-prod-mill-rg/providers/Microsoft.App/managedEnvironments/cel-prod-mill-cae/managedCertificates/api-mill-celladoresystems-com" \
             --only-show-errors
 
   # ── Frontend static assets ──────────────────────────────────────────────

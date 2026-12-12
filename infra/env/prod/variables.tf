@@ -3,11 +3,11 @@
 variable "subscription_id" {
   type        = string
   description = "Target Azure subscription. Must be celladore-sub — this stack must never target sluice's separate bb4e3882 production subscription."
-  default     = "614e6f86-e401-4bdf-8479-a59986e18815"
+  default     = "9703d718-09b0-42ce-8e80-5534ba074514"
 
   validation {
-    condition     = var.subscription_id == "614e6f86-e401-4bdf-8479-a59986e18815"
-    error_message = "subscription_id must be celladore-sub (614e6f86-e401-4bdf-8479-a59986e18815). If you need to target a different subscription, that is a deliberate decision this validation is designed to force you to make explicitly — edit this rule, don't just override the var."
+    condition     = var.subscription_id == "9703d718-09b0-42ce-8e80-5534ba074514"
+    error_message = "subscription_id must be the replacement celladore-sub (9703d718-09b0-42ce-8e80-5534ba074514). If you need to target a different subscription, edit this validation deliberately."
   }
 }
 

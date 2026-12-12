@@ -28,11 +28,11 @@ variable "tags" { type = map(string) }
 # provisions a Container App that can never start).
 variable "container_image" {
   type        = string
-  description = "xtox API image, pinned to an immutable digest by the deploy workflow, e.g. ghcr.io/celladore/xtox-api@sha256:<digest>."
+  description = "Mill API image pinned to an immutable digest in the replacement ACR (legacy GHCR accepted for migration)."
 
   validation {
-    condition     = can(regex("^ghcr\\.io/celladore/xtox-api@sha256:[0-9a-f]{64}$", var.container_image))
-    error_message = "container_image must be the celladore GHCR xtox-api image pinned to a sha256 digest."
+    condition     = can(regex("^(ghcr\\.io/celladore/xtox-api|celprodmill9703\\.azurecr\\.io/mill-api)@sha256:[0-9a-f]{64}$", var.container_image))
+    error_message = "container_image must be the Mill API image in GHCR or the replacement ACR, pinned to a sha256 digest."
   }
 }
 
@@ -193,7 +193,7 @@ variable "enable_api_custom_domain" {
 # ── Cosmos DB (MongoDB API, RU-based) ───────────────────────────────────────
 variable "cosmos_free_tier_enabled" {
   type        = bool
-  description = "Claim the one-per-subscription Cosmos DB free tier discount. Confirmed unclaimed in celladore-sub as of 2026-08-20 (only nex-dev-docs-cosmos-614e6f / nex-prd-docs-cosmos-614e6f exist, both free_tier=false) — verify again before apply if another stack may have claimed it since."
+  description = "Claim the one-per-subscription Cosmos DB free tier discount only if unused; the replacement subscription's slot is currently used by Hover."
   default     = true
 }
 

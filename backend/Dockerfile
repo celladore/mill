@@ -2,7 +2,7 @@
 #
 # Production image for the xtox FastAPI backend (backend/server.py).
 # Built by .github/workflows/deploy.yaml and pushed to
-# ghcr.io/celladore/xtox-api, then referenced by infra/env/prod's
+# celprodmill9703.azurecr.io/mill-api, then referenced by infra/env/prod's
 # container_image var (Azure Container App, Consumption plan, scale-to-zero).
 FROM python:3.12-slim
 
