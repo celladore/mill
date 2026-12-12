@@ -47,7 +47,11 @@ mystira_oidc_transcription_scope = "mill.transcribe"
 mystira_oidc_render_audiences    = "nexamesh-coiltrace-web,neuralliquid-tarmac-mill-s2s"
 mystira_oidc_render_scope        = "mill.render"
 
-api_custom_domain        = "api.mill.celladoresystems.com"
+api_custom_domain = "api.mill.celladoresystems.com"
+# The API hostname and Azure-managed certificate were bound through Azure CLI
+# during the 2026-12-12 replacement-subscription cutover. The CLI-generated
+# certificate is not yet imported into this Terraform module; keep this false
+# until the existing binding and certificate are reconciled into state.
 enable_api_custom_domain = false
 
 # Sluice's transcription passthrough (backend/services/transcription_service.py,
@@ -72,14 +76,9 @@ cosmos_consistency_level = "Session"
 secrets_expiration_date = "2027-08-20T00:00:00Z"
 
 swa_custom_domain = "mill.celladoresystems.com"
-# Hard cutover from xtox.celladoresystems.com to mill.celladoresystems.com
-# (repo renamed celladore/xtox -> celladore/mill). DNS prerequisites for the
-# ORIGINAL xtox domain were applied by celladore/celladore-org run
-# 32461099137 (frontend/API CNAMEs + API asuid verification TXT). The mill.*
-# equivalents (CNAME mill -> same SWA default hostname, CNAME api.mill ->
-# same Container App FQDN, TXT asuid.api.mill with the same verification
-# value) must resolve publicly BEFORE this apply runs, or the custom-domain
-# binding below fails mid-apply (see comment in
-# infra/modules/xtox_api_aca/variables.tf). See this repo's PR description
-# for the exact celladore-org diff — not applied from here.
-enable_swa_custom_domain = false
+# celladore-org DNS run 48957767161 cut over mill.* to the replacement
+# resources. The SWA binding was created in Azure and imported into this
+# Terraform state before enabling management here. Both public site and API
+# returned HTTP 200 over HTTPS on 2026-12-12; signed-in conversion remains
+# a separate acceptance check.
+enable_swa_custom_domain = true
