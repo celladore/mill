@@ -49,6 +49,12 @@ variable "container_registry_password" {
   sensitive   = true
 }
 
+variable "github_ci_principal_id" {
+  type        = string
+  description = "GitHub OIDC deployment principal allowed to manage only secrets in this Mill vault."
+  default     = ""
+}
+
 # ── Scale ────────────────────────────────────────────────────────────────
 variable "min_replicas" {
   type        = number

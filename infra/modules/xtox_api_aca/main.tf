@@ -87,6 +87,15 @@ resource "azurerm_key_vault_access_policy" "terraform_client" {
   secret_permissions = ["Get", "List", "Set", "Delete", "Purge", "Recover"]
 }
 
+resource "azurerm_key_vault_access_policy" "github_ci" {
+  count        = var.github_ci_principal_id == "" ? 0 : 1
+  key_vault_id = azurerm_key_vault.kv.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = var.github_ci_principal_id
+
+  secret_permissions = ["Get", "List", "Set", "Delete", "Recover"]
+}
+
 # ── Cosmos DB for MongoDB (RU-based) ─────────────────────────────────────────
 # API kind is a create-time choice on RU-based accounts, not a per-region
 # gate — existing RU-based accounts in celladore-sub already run live in

@@ -61,6 +61,12 @@ variable "container_registry_password" {
   sensitive = true
 }
 
+variable "github_ci_principal_id" {
+  type        = string
+  description = "Object ID of the existing celladore-mill GitHub OIDC service principal for scoped Key Vault secret management."
+  default     = ""
+}
+
 variable "min_replicas" {
   type    = number
   default = 0
